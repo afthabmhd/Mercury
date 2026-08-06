@@ -11,9 +11,11 @@ on a central server for message delivery.
 
 ## Screenshots
 
-| Login / Auth | Messenger | Add contact via DID | Mesh visualizer |
-|---|---|---|---|
-| ![Login section](./scr4.png) | ![Main messenger frontend](./scr1.png) | ![Adding a contact via DID key](./scr2.png) | ![Mesh network topology visualizer](./scr3.png) |
+| Login / Auth | Main Messenger |
+|:---:|:---:|
+| <a href="./scr4.png" target="_blank"><img src="./scr4.png" alt="Login section" width="100%"></a> | <a href="./scr1.png" target="_blank"><img src="./scr1.png" alt="Main messenger frontend" width="100%"></a> |
+| **Add Contact via DID** | **Mesh Visualizer** |
+| <a href="./scr2.png" target="_blank"><img src="./scr2.png" alt="Adding a contact via DID key" width="100%"></a> | <a href="./scr3.png" target="_blank"><img src="./scr3.png" alt="Mesh network topology visualizer" width="100%"></a> |
 
 ## What it does
 
