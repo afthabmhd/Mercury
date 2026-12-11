@@ -1,75 +1,79 @@
+"""Runs the simulated network, plus a small HTTP API to watch and disturb it."""
+
 import asyncio
+import hmac
 import json
 import logging
+
 from aiohttp import web
-from networking.virtual_bus import VirtualNetworkBus, ChaosConfig
 
-logging.basicConfig(level=logging.INFO)
-
-BUS_ADMIN_PORT = 9998
+from backend.config import BUS_API_PORT, cluster_secret
+from networking.virtual_bus import ChaosConfig, VirtualNetworkBus
 
 
-async def main():
-    bus = VirtualNetworkBus()
+def build_app(bus: VirtualNetworkBus, secret: str) -> web.Application:
+    @web.middleware
+    async def require_secret(request, handler):
+        given = request.headers.get("X-Cluster-Secret", "")
+        if request.path != "/health" and not hmac.compare_digest(given.encode(), secret.encode()):
+            raise web.HTTPUnauthorized()
+        return await handler(request)
+
+    async def health(_):
+        return web.json_response({"status": "ok"})
+
+    async def graph(_):
+        return web.json_response(bus.graph())
+
+    async def chaos(request):
+        try:
+            await bus.set_chaos(request.match_info["node_id"], ChaosConfig(**await request.json()))
+        except KeyError:
+            raise web.HTTPNotFound()
+        return web.json_response(bus.graph())
+
+    async def events(request):
+        response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await response.prepare(request)
+        queue = bus.events.subscribe()
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), 15)
+                    await response.write(f"data: {json.dumps(event)}\n\n".encode())
+                except asyncio.TimeoutError:
+                    await response.write(b": keep-alive\n\n")
+        except ConnectionError:
+            pass
+        finally:
+            bus.events.unsubscribe(queue)
+        return response
+
+    app = web.Application(middlewares=[require_secret])
+    app.router.add_get("/health", health)
+    app.router.add_get("/graph", graph)
+    app.router.add_get("/events", events)
+    app.router.add_put("/chaos/{node_id}", chaos)
+    return app
+
+
+async def main() -> None:
+    logging.basicConfig(level=logging.INFO)
+    logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
+    bus = VirtualNetworkBus(link_latency_ms=(8, 30))
     await bus.start()
-    print("VirtualBus running on ws://localhost:9999")
-
-    # ── Simple HTTP admin server ──────────────────────────────────────────────
-    # Serves the bus's authoritative network graph so the AdminDashboard
-    # can show the TRUE network state rather than Alice's partial view.
-
-    async def handle_graph(request):
-        topo = bus._build_topo_packet()
-        # Build nodes list from all known DIDs
-        alias_map = {"node_0": "Alice", "node_1": "Relay 1", "node_2": "Relay 2", "node_3": "Bob"}
-        nodes = []
-        for did, node_id in topo["dids"].items():
-            nodes.append({
-                "id": did,
-                "label": alias_map.get(node_id, node_id),
-                "type": "relay" if "relay" in alias_map.get(node_id, "").lower() else
-                        "admin" if node_id == "node_0" else "contact",
-                "color": "#25D366" if node_id == "node_0" else
-                         "#F0A500" if node_id in ("node_1", "node_2") else "#5B8DEF",
-            })
-        edges = []
-        for edge in topo["edges"]:
-            edges.append({
-                "source": edge["from"],
-                "target": edge["to"],
-                "channel": "virtual",
-                "latency_ms": 10,
-                "color": "#F0A500",
-            })
-        response_data = {"nodes": nodes, "edges": edges}
-        return web.Response(
-            text=json.dumps(response_data),
-            content_type="application/json",
-            headers={"Access-Control-Allow-Origin": "*"},
-        )
-
-    async def handle_health(request):
-        return web.Response(text=json.dumps({"status": "ok", "nodes": len(bus._connections)}),
-                            content_type="application/json",
-                            headers={"Access-Control-Allow-Origin": "*"})
-
-    app = web.Application()
-    app.router.add_get("/graph", handle_graph)
-    app.router.add_get("/health", handle_health)
-
-    runner = web.AppRunner(app)
+    runner = web.AppRunner(build_app(bus, cluster_secret()), shutdown_timeout=1)
     await runner.setup()
-    site = web.TCPSite(runner, "localhost", BUS_ADMIN_PORT)
-    await site.start()
-    print(f"Bus admin HTTP at http://localhost:{BUS_ADMIN_PORT}/graph")
-
-    print("Press Ctrl+C to stop")
+    await web.TCPSite(runner, "127.0.0.1", BUS_API_PORT).start()
     try:
-        await asyncio.Future()  # run forever
-    except KeyboardInterrupt:
-        await bus.stop()
+        await asyncio.Event().wait()
+    finally:
         await runner.cleanup()
+        await bus.stop()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

@@ -1,11 +1,10 @@
 [node]
 id = "node_2"
-port = 8002
+label = "Relay 2"
+role = "relay"
 data_dir = "data/node_2"
-virtual = true
-is_admin_aggregator = false
-jwt_secret = "mercury-demo-secret"
+dashboard = false
 
 [virtual_bus]
-host = "localhost"
+host = "127.0.0.1"
 port = 9999

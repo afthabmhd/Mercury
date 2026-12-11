@@ -1,74 +1,72 @@
+"""Starts the bus and all four nodes. Ctrl+C stops everything."""
+
+import os
+import secrets
+import signal
 import subprocess
 import sys
 import time
-import signal
-import webbrowser
+import urllib.error
+import urllib.request
+from pathlib import Path
 
-NODES = [
-    {"config": "node_0.toml", "port": 8000},
-    {"config": "node_1.toml", "port": 8001},
-    {"config": "node_2.toml", "port": 8002},
-    {"config": "node_3.toml", "port": 8003},
-]
-
-procs = []
+ROOT = Path(__file__).parent
+PORTS = [8000, 8001, 8002, 8003]
 
 
-def start_bus():
-    p = subprocess.Popen(
-        [sys.executable, "run_bus.py"],
-        stdout=sys.stdout,
-        stderr=sys.stderr,
-    )
-    print(f"[BUS] started (pid {p.pid})")
-    return p
-
-
-def start_node(config: str, port: int):
-    # Pass CONFIG_PATH in env so backend/main.py can read it
-    p = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "backend.main:app",
-         "--host", "127.0.0.1", "--port", str(port)],
-        env={**__import__("os").environ, "CONFIG_PATH": config},
-        stdout=sys.stdout,
-        stderr=sys.stderr,
-    )
-    print(f"[NODE] {config} started on port {port} (pid {p.pid})")
-    return p
-
-
-def shutdown(signum=None, frame=None):
-    print("\nShutting down all nodes...")
-    for p in procs:
-        p.terminate()
-    for p in procs:
+def wait_for(url: str, process: subprocess.Popen) -> None:
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            sys.exit(f"A process stopped while starting ({url}). See the error above; "
+                     "a common cause is another copy already running.")
         try:
-            p.wait(timeout=4)
-        except subprocess.TimeoutExpired:
-            p.kill()
-    print("Done.")
-    sys.exit(0)
+            urllib.request.urlopen(url, timeout=1).close()
+            return
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.1)
+    sys.exit(f"{url} did not start within 30 seconds")
+
+
+def main() -> None:
+    env = {**os.environ, "MERCURY_CLUSTER_SECRET": secrets.token_hex(32)}
+    processes: list[subprocess.Popen] = []
+
+    def start(args: list[str], **extra: str) -> subprocess.Popen:
+        p = subprocess.Popen([sys.executable, *args], cwd=ROOT, env={**env, **extra})
+        processes.append(p)
+        return p
+
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        wait_for("http://127.0.0.1:9998/health", start(["run_bus.py"]))
+        nodes = [(port, start(["-m", "uvicorn", "--factory", "backend.main:create_app",
+                               "--host", "127.0.0.1", "--port", str(port),
+                               "--log-level", "warning"], CONFIG_PATH=f"node_{i}.toml"))
+                 for i, port in enumerate(PORTS)]
+        for port, process in nodes:
+            wait_for(f"http://127.0.0.1:{port}/status", process)
+
+        if (ROOT / "frontend" / "dist").is_dir():
+            print("\nMercury is running: http://localhost:8000", flush=True)
+        else:
+            print("\nThe nodes are running, but the interface has not been built. Run:\n"
+                  "  cd frontend && npm ci && npm run build\nthen start this again.", flush=True)
+        print("Press Ctrl+C to stop.\n", flush=True)
+        while all(p.poll() is None for p in processes):
+            time.sleep(0.5)
+        print("A process stopped, so the rest are being shut down.")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for p in processes:
+            p.terminate()
+        for p in processes:
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGINT, shutdown)
-    signal.signal(signal.SIGTERM, shutdown)
-
-    # Start bus first
-    procs.append(start_bus())
-    time.sleep(1.0)
-
-    # Start all nodes with staggered startup
-    for node in NODES:
-        procs.append(start_node(node["config"], node["port"]))
-        time.sleep(0.5)
-
-    print("\nAll nodes running.")
-    print("Open http://localhost:5173 in your browser (run: cd frontend && npm run dev)")
-    print("\nPress Ctrl+C to stop all nodes.\n")
-
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        shutdown()
+    main()

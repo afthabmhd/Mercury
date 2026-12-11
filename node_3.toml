@@ -1,11 +1,10 @@
 [node]
 id = "node_3"
-port = 8003
+label = "Bob"
+role = "user"
 data_dir = "data/node_3"
-virtual = true
-is_admin_aggregator = false
-jwt_secret = "mercury-demo-secret"
+dashboard = false
 
 [virtual_bus]
-host = "localhost"
+host = "127.0.0.1"
 port = 9999

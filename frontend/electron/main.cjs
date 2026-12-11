@@ -1,44 +1,29 @@
-const electron = require('electron');
-const { app, BrowserWindow } = typeof electron === 'object' ? electron : require(electron);
-const path = require('path');
+// Desktop window for a running Mercury demo. Start `python demo.py` first.
+const { app, BrowserWindow, shell } = require('electron')
 
-let mainWindow;
+const URL_TO_LOAD = process.env.MERCURY_URL || 'http://localhost:8000'
 
 function createWindow() {
-    mainWindow = new BrowserWindow({
-        width: 1200,
-        height: 800,
-        webPreferences: {
-            nodeIntegration: true,
-            contextIsolation: false
-        },
+    const win = new BrowserWindow({
+        width: 1440,
+        height: 900,
+        minWidth: 420,
+        backgroundColor: '#101113',
         autoHideMenuBar: true,
-        title: "Mercury Mesh Demo Simulator"
-    });
-
-    // Load the Vite dev server URL
-    const isDev = process.env.NODE_ENV === 'development';
-    if (isDev) {
-        mainWindow.loadURL('http://localhost:5173');
-        // mainWindow.webContents.openDevTools();
-    } else {
-        // Or load the local file if built
-        mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
-    }
-
-    mainWindow.on('closed', function () {
-        mainWindow = null;
-    });
+        title: 'Mercury',
+        webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    })
+    win.webContents.setWindowOpenHandler(({ url }) => {
+        if (url.startsWith('https://')) shell.openExternal(url)
+        return { action: 'deny' }
+    })
+    win.loadURL(URL_TO_LOAD).catch(() => win.loadURL('data:text/html,' + encodeURIComponent(
+        '<body style="background:#101113;color:#e9e8e4;font:16px system-ui;padding:40px">' +
+        'Mercury is not running. Start it with <code>python demo.py</code>, then reopen this window.')))
 }
 
 app.whenReady().then(() => {
-    createWindow();
-
-    app.on('activate', function () {
-        if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    });
-});
-
-app.on('window-all-closed', function () {
-    if (process.platform !== 'darwin') app.quit();
-});
+    createWindow()
+    app.on('activate', () => BrowserWindow.getAllWindows().length || createWindow())
+})
+app.on('window-all-closed', () => process.platform === 'darwin' || app.quit())
