@@ -1,0 +1,14 @@
+[node]
+id = "node_0"
+port = 8000
+data_dir = "data/node_0"
+virtual = true
+is_admin_aggregator = true
+jwt_secret = "mercury-demo-secret"
+
+[admin]
+other_node_ports = [8001, 8002, 8003]
+
+[virtual_bus]
+host = "localhost"
+port = 9999

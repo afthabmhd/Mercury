@@ -1,0 +1,160 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-deep: #080c11;
+    --bg-base: #0d1117;
+    --bg-surface: #161b22;
+    --bg-raised: #1c2230;
+    --bg-hover: #232c3d;
+    --border: #2a3547;
+    --accent: #3d7eff;
+    --accent-glow: #3d7eff44;
+    --accent2: #00c9a7;
+    --accent2-glow: #00c9a722;
+    --text-primary: #e6edf3;
+    --text-secondary: #8b949e;
+    --text-muted: #484f58;
+    --sent-bg: linear-gradient(135deg, #1a4fd8 0%, #3d7eff 100%);
+    --received-bg: #1c2230;
+  }
+
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+@layer utilities {
+
+  /* Scrollbar */
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 99px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background: #3a4563;
+  }
+
+  /* Glass */
+  .glass {
+    background: rgba(22, 27, 34, 0.7);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .glass-strong {
+    background: rgba(13, 17, 23, 0.85);
+    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(40px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  /* Glow */
+  .glow-accent {
+    box-shadow: 0 0 20px var(--accent-glow), 0 0 40px var(--accent-glow);
+  }
+
+  .glow-green {
+    box-shadow: 0 0 16px var(--accent2-glow);
+  }
+
+  .text-glow {
+    text-shadow: 0 0 20px var(--accent);
+  }
+
+  /* Dot pulse animation */
+  .pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent2);
+    box-shadow: 0 0 0 0 var(--accent2-glow);
+    animation: pulse-ring 2s ease-out infinite;
+  }
+
+  @keyframes pulse-ring {
+    0% {
+      box-shadow: 0 0 0 0 var(--accent2-glow);
+    }
+
+    70% {
+      box-shadow: 0 0 0 8px transparent;
+    }
+
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  /* Message bubble fade-in */
+  .msg-in {
+    animation: msg-slide-in 0.22s ease-out both;
+  }
+
+  @keyframes msg-slide-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* Tab indicator */
+  .tab-active-bar {
+    position: absolute;
+    bottom: -1px;
+    left: 12px;
+    right: 12px;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+
+  /* Shimmer on hover for contacts */
+  .peer-row {
+    position: relative;
+    overflow: hidden;
+    transition: background 0.18s ease;
+  }
+
+  .peer-row::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(61, 126, 255, 0.06), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.4s ease;
+  }
+
+  .peer-row:hover::after {
+    transform: translateX(100%);
+  }
+}
