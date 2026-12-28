@@ -10,3 +10,6 @@ data/
 node_modules/
 frontend/dist/
 frontend/release/
+
+# Personal study notes
+PROJECT_GUIDE.md

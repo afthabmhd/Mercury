@@ -2,13 +2,13 @@
 
 A simulated peer-to-peer messenger. Each message is encrypted, split into two shares, and sent through two different relays, so neither relay normally holds the whole ciphertext. You can break the network while you use it and watch messages find another way.
 
-![Two messengers with the live network between them](docs/side-by-side.png)
+![Two messengers with the live network between them](screenshots/side-by-side.png)
 
 > **Experimental.** The network is a local message bus joining four simulated nodes on one computer. Mercury has not been security reviewed. Do not use it for anything private.
 
 | Network and fault controls | Sign in |
 |:---:|:---:|
-| ![Network view with a relay disconnected](docs/network.png) | ![Creating an identity on two nodes](docs/sign-in.png) |
+| ![Network view with a relay disconnected](screenshots/network.png) | ![Creating an identity on two nodes](screenshots/sign-in.png) |
 
 ## Run it
 
