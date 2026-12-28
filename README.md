@@ -105,6 +105,15 @@ The tests cover the cryptography, storage, delivery under faults, and the API's 
 </details>
 
 <details>
+<summary><b>Known bugs and improvements</b></summary>
+<br>
+
+- **Bug: a message can be marked "failed" when one relay silently drops everything.** It should be rerouted through the other relay, and usually is, but sometimes the retries run out first. Retry the message to send it again. `test_reroutes_when_one_relay_silently_drops_everything` fails now and then for this reason.
+- **To improve:** make rerouting reliable when a relay loses packets without disconnecting.
+
+</details>
+
+<details>
 <summary><b>Limitations</b></summary>
 <br>
 
